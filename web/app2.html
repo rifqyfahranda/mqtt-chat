@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <title>Chatbox 2</title>
+    <style>
+    body { font-family: Arial, sans-serif; background: #eef2ff; padding: 40px; }
+    h1 { text-align: center; color: #1e293b; }
+
+    .container {
+      background: white;
+      width: 450px;
+      margin: auto;
+      padding: 25px;
+      border-radius: 12px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+    }
+
+    input, button {
+      width: 100%;
+      padding: 10px;
+      margin: 8px 0;
+      border-radius: 6px;
+      border: 1px solid #ccc;
+      font-size: 14px;
+    }
+
+    button {
+      background: #2563eb;
+      color: white;
+      border: none;
+      cursor: pointer;
+    }
+
+    button:hover { background: #1d4ed8; }
+
+    .top-actions{
+      width:450px;
+      margin:15px auto 0 auto;
+      text-align:right;
+    }
+    .top-actions a{
+      font-size:14px;
+      text-decoration:none;
+      color:#2563eb;
+    }
+
+    .status {
+      width:450px;
+      margin:10px auto 0 auto;
+      font-size:13px;
+      color:#16a34a;
+      text-align:center;
+      min-height:18px;
+    }
+  </style>
+  </head>
+  <body>
+
+    <h1>MQlink2</h1>
+
+    <div class="container">
+      <input type="text" id="name" placeholder="Nama">
+      <input type="text" id="city" placeholder="Asal Kota">
+      <input type="text" id="message" placeholder="Pesan...">
+      <button onclick="sendMessage()">Kirim</button>
+    </div>
+
+    <div class="top-actions">
+      <a href="app2_inbox.html">Lihat Inbox ➜</a>
+    </div>
+
+    <div class="status" id="statusText"></div>
+
+    <script src="mqtt.min.js"></script>
+    <script>
+  const client = mqtt.connect("ws://localhost:9001");
+  const TOPIC_APP1_SEND = "chat/app1";
+  const TOPIC_APP2_SEND = "chat/app2";
+
+  client.on("connect", () => {
+    client.subscribe(TOPIC_APP1_SEND); // pesan dari APP1
+  });
+
+  function sendMessage() {
+    const name = document.getElementById("name").value.trim();
+    const city = document.getElementById("city").value.trim();
+    const message = document.getElementById("message").value.trim();
+
+    if (!name || !city || !message) {
+      setStatus("Semua kolom wajib diisi!", true);
+      return;
+    }
+
+    const payload = {
+      name,
+      city,
+      message,
+      timestamp: new Date().toLocaleString()
+    };
+
+    client.publish(TOPIC_APP2_SEND, JSON.stringify(payload));
+
+    // simpan ke localStorage sebagai pesan yang DIKIRIM dari APP2
+    saveToStorage("app2_sent", payload);
+
+    document.getElementById("name").value = "";
+    document.getElementById("city").value = "";
+    document.getElementById("message").value = "";
+
+    setStatus("Pesan berhasil dikirim!", false);
+  }
+
+  function setStatus(text, isError){
+    const el = document.getElementById("statusText");
+    el.textContent = text;
+    el.style.color = isError ? "#dc2626" : "#16a34a";
+    setTimeout(()=>{ el.textContent = ""; }, 2000);
+  }
+
+  function saveToStorage(key, msg){
+    const existing = JSON.parse(localStorage.getItem(key) || "[]");
+    existing.push(msg);
+    localStorage.setItem(key, JSON.stringify(existing));
+  }
+
+  // pesan dari APP1 → simpan untuk inbox APP2
+  client.on("message", (topic, message) => {
+    if (topic !== TOPIC_APP1_SEND) return;
+    const data = JSON.parse(message);
+    saveToStorage("app2_inbox", data);
+  });
+</script>
+
+  </body>
+</html>
